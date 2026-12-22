@@ -698,7 +698,10 @@ async def tp_update_workout(
             existing["workoutSubTypeId"] = params.subtype_id
         if params.title is not None:
             existing["title"] = params.title
-        if params.description is not None:
+        # Appending nothing changes nothing: without this an empty or
+        # whitespace-only description would leave trailing blank lines.
+        appends_nothing = description_mode == "append" and not (params.description or "").strip()
+        if params.description is not None and not appends_nothing:
             existing["description"] = _merge_description(
                 existing.get("description"), params.description, description_mode,
             )

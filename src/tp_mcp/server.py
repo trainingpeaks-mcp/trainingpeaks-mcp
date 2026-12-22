@@ -281,7 +281,9 @@ TOOLS = [
             "interval structure format as tp_create_workout plus an optional native "
             "structured_workout payload, then fetches existing, merges, and saves. "
             "description replaces the existing text by default; set "
-            "description_mode='append' to add to it instead."
+            "description_mode='append' to add to it instead. A repeated append "
+            "adds the text again, so after a failed or timed-out call read the "
+            "workout before retrying."
         ),
         input_schema={
             "type": "object",
@@ -1540,7 +1542,9 @@ _DESTRUCTIVE_TOOLS = {
 
 # Writes that append or create: repeating the call duplicates data. Updates,
 # sets, deletes and membership changes converge on the same state and are
-# therefore idempotent.
+# therefore idempotent. The exception is tp_update_workout: with
+# description_mode="append" a repeated call adds the text again, and the hint
+# is per tool, so the whole tool is listed.
 _NON_IDEMPOTENT_WRITES = {
     "tp_add_note_comment",
     "tp_add_workout_comment",
@@ -1558,6 +1562,7 @@ _NON_IDEMPOTENT_WRITES = {
     "tp_create_zones",
     "tp_log_metrics",
     "tp_schedule_library_workout",
+    "tp_update_workout",
     "tp_upload_workout_file",
 }
 
