@@ -1376,7 +1376,9 @@ TOOLS = [
                         "TrainingPeaks apps do on a tick) so it shows as done on the day; a "
                         "workout dated another day is not stamped, and an existing "
                         "completion stamp is left untouched. The result's completion_stamp "
-                        "says which. Use when logging a session already performed."
+                        "says which. 'Today' is the date on the machine running the server "
+                        "and the stamp is its clock time, so in a container on UTC set TZ "
+                        "to your own time zone. Use when logging a session already performed."
                     ),
                 },
                 "dry_run": {

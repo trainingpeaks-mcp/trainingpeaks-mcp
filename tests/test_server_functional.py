@@ -172,6 +172,7 @@ class TestListTools:
         assert "another day is not stamped" in text
         assert "left untouched" in text  # a device-synced stamp is kept
         assert "completion_stamp" in text
+        assert "machine running the server" in text and "TZ" in text  # whose "today"
 
     @pytest.mark.asyncio
     async def test_workout_tools_schema_advertises_datetime_dates(self):
