@@ -340,9 +340,10 @@ TOOLS = [
         description=(
             "Mark a workout completed by recording actual values against it. "
             "Needs no device file and no pairing, so it works for sessions that "
-            "never produce one (mobility, breathing, strength). With no metrics "
-            "given, the planned duration, distance and TSS are copied to actuals "
-            "-- 'I did exactly what was prescribed'. For structured "
+            "never produce one (mobility, breathing, strength). For duration, "
+            "distance and TSS, a value given here wins; otherwise any value "
+            "already recorded is kept; otherwise the planned value is copied. "
+            "Recorded data is never replaced by the plan. For structured "
             "strength-builder workouts use tp_update_strength_workout with "
             "mark_complete instead."
         ),
@@ -352,15 +353,24 @@ TOOLS = [
                 "workout_id": {"type": "string", "description": "The workout ID."},
                 "duration_minutes": {
                     "type": "number",
-                    "description": "Actual duration. Defaults to the planned duration.",
+                    "description": (
+                        "Actual duration in minutes. Replaces any recorded duration. "
+                        "If omitted, keeps the recorded duration, else copies the planned one."
+                    ),
                 },
                 "distance_km": {
                     "type": "number",
-                    "description": "Actual distance in km. Defaults to the planned distance.",
+                    "description": (
+                        "Actual distance in km. Replaces any recorded distance. "
+                        "If omitted, keeps the recorded distance, else copies the planned one."
+                    ),
                 },
                 "tss": {
                     "type": "number",
-                    "description": "Actual TSS. Defaults to the planned TSS.",
+                    "description": (
+                        "Actual TSS. Replaces any recorded TSS. "
+                        "If omitted, keeps the recorded TSS, else copies the planned one."
+                    ),
                 },
                 "calories": {
                     "type": "integer",

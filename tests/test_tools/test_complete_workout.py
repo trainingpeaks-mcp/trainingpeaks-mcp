@@ -163,6 +163,95 @@ class TestCompleteWorkoutOverrides:
         assert payload.get("calories") is None
 
 
+class TestCompleteWorkoutKeepsRecordedData:
+    """The plan fills empty actuals; it never replaces recorded ones."""
+
+    @staticmethod
+    async def _complete(existing, **metrics):
+        """Run the tool against `existing`; return (result, PUT payload)."""
+        with patch("tp_mcp.tools.workouts.TPClient") as mock_client:
+            mock_instance = _mock_client(existing)
+            mock_client.return_value.__aenter__.return_value = mock_instance
+            result = await tp_complete_workout(workout_id="1001", **metrics)
+        return result, mock_instance.put.call_args[1]["json"]
+
+    @pytest.mark.asyncio
+    async def test_recorded_values_kept(self):
+        """A workout with a device file keeps what the device recorded."""
+        existing = _planned_workout(
+            totalTimePlanned=1.0, distancePlanned=10000.0, tssPlanned=60.0,
+            totalTime=0.9, distance=9200.0, tssActual=71.5,
+        )
+        result, payload = await self._complete(existing)
+
+        assert payload["totalTime"] == 0.9
+        assert payload["distance"] == 9200.0
+        assert payload["tssActual"] == 71.5
+        assert result["success"] is True
+        assert result["duration_minutes"] == pytest.approx(54.0)
+        assert result["distance_km"] == pytest.approx(9.2)
+        assert result["tss"] == 71.5
+
+    @pytest.mark.asyncio
+    async def test_only_empty_values_filled(self):
+        existing = _planned_workout(
+            totalTimePlanned=1.0, distancePlanned=10000.0, tssPlanned=60.0,
+            totalTime=0.9, distance=None, tssActual=None,
+        )
+        _, payload = await self._complete(existing)
+
+        assert payload["totalTime"] == 0.9
+        assert payload["distance"] == 10000.0
+        assert payload["tssActual"] == 60.0
+
+    @pytest.mark.asyncio
+    async def test_recorded_zero_kept(self):
+        """Zero is a recorded value; only None counts as empty."""
+        existing = _planned_workout(
+            totalTimePlanned=1.0, distancePlanned=10000.0, tssPlanned=60.0,
+            totalTime=0, distance=0, tssActual=0,
+        )
+        _, payload = await self._complete(existing)
+
+        assert payload["totalTime"] == 0
+        assert payload["distance"] == 0
+        assert payload["tssActual"] == 0
+
+    @pytest.mark.asyncio
+    async def test_explicit_value_wins_over_recorded(self):
+        existing = _planned_workout(
+            totalTimePlanned=1.0, distancePlanned=10000.0, tssPlanned=60.0,
+            totalTime=0.9, distance=9200.0, tssActual=71.5,
+        )
+        _, payload = await self._complete(existing, duration_minutes=30, distance_km=5, tss=0)
+
+        assert payload["totalTime"] == pytest.approx(0.5)
+        assert payload["distance"] == 5000
+        assert payload["tssActual"] == 0
+
+    @pytest.mark.asyncio
+    async def test_repeat_call_changes_nothing(self):
+        """A second bare call sends back exactly what the first one recorded."""
+        existing = _planned_workout(
+            totalTimePlanned=1.0, distancePlanned=10000.0, tssPlanned=60.0,
+        )
+        _, first = await self._complete(existing, duration_minutes=45, distance_km=8, tss=50)
+        # Copy: the tool mutates the dict it is given.
+        _, second = await self._complete(dict(first))
+
+        assert first["totalTime"] == pytest.approx(0.75)
+        assert second == first
+
+    @pytest.mark.asyncio
+    async def test_recorded_duration_without_planned_one(self):
+        """An unplanned recorded workout is not a validation error."""
+        existing = _planned_workout(totalTimePlanned=None, totalTime=0.9)
+        result, payload = await self._complete(existing)
+
+        assert result["success"] is True
+        assert payload["totalTime"] == 0.9
+
+
 class TestCompleteWorkoutResponse:
     """Server-derived values are surfaced back to the caller."""
 
@@ -193,7 +282,7 @@ class TestCompleteWorkoutErrors:
     """Failure paths."""
 
     @pytest.mark.asyncio
-    async def test_no_planned_duration_is_an_error(self):
+    async def test_no_planned_or_recorded_duration_is_an_error(self):
         """Nothing to complete with, and silently inventing a duration is wrong."""
         existing = _planned_workout(totalTimePlanned=None)
         with patch("tp_mcp.tools.workouts.TPClient") as mock_client:

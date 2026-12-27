@@ -796,17 +796,19 @@ async def tp_complete_workout(
     This needs no device file and no pairing, so it works for sessions that
     never produce one (mobility, breathing, strength).
 
-    With no metrics supplied the planned values are copied to their actual
-    counterparts -- "I did exactly what was prescribed". Planned TSS and
-    distance are copied too, so a completed session still contributes to
-    fitness (CTL/ATL) rather than landing as zero load. Pass any metric
-    explicitly to record something different from the plan.
+    Duration, distance and TSS each resolve in the same order: a value passed
+    explicitly wins, otherwise what is already recorded is kept, otherwise the
+    planned value is copied. The plan therefore only fills gaps and never
+    replaces recorded data, and repeating a call without metrics is harmless.
+    Only None counts as empty; a recorded 0 is kept. Planned TSS and distance
+    are copied so a completed session still contributes to fitness (CTL/ATL)
+    rather than landing as zero load.
 
     Args:
         workout_id: The workout ID.
-        duration_minutes: Actual duration. Defaults to the planned duration.
-        distance_km: Actual distance. Defaults to the planned distance.
-        tss: Actual TSS. Defaults to the planned TSS.
+        duration_minutes: Actual duration. Defaults to recorded, then planned.
+        distance_km: Actual distance. Defaults to recorded, then planned.
+        tss: Actual TSS. Defaults to recorded, then planned.
         calories: Actual calories. Left to the server to compute if omitted.
         rpe: Rate of perceived exertion, 0-10.
         feeling: How the session felt, 0-10.
@@ -860,30 +862,33 @@ async def tp_complete_workout(
 
         existing = get_response.data
 
+        # For each metric: explicit value, else recorded, else planned. Only
+        # None counts as empty, so a recorded 0 is never replaced by the plan.
+        #
         # totalTime is what marks the workout complete; without it there is
         # nothing to record and the workout would stay planned.
         if params.duration_minutes is not None:
             existing["totalTime"] = params.duration_minutes / 60.0
-        elif existing.get("totalTimePlanned") is not None:
+        elif existing.get("totalTime") is None:
+            if existing.get("totalTimePlanned") is None:
+                return {
+                    "isError": True,
+                    "error_code": "VALIDATION_ERROR",
+                    "message": (
+                        f"Workout {params.workout_id} has no recorded or planned duration, so "
+                        "there is nothing to complete it with. Pass duration_minutes explicitly."
+                    ),
+                }
             existing["totalTime"] = existing["totalTimePlanned"]
-        else:
-            return {
-                "isError": True,
-                "error_code": "VALIDATION_ERROR",
-                "message": (
-                    f"Workout {params.workout_id} has no planned duration, so there is "
-                    "nothing to complete it with. Pass duration_minutes explicitly."
-                ),
-            }
 
         if params.distance_km is not None:
             existing["distance"] = _km_to_m(params.distance_km)
-        elif existing.get("distancePlanned") is not None:
+        elif existing.get("distance") is None and existing.get("distancePlanned") is not None:
             existing["distance"] = existing["distancePlanned"]
 
         if params.tss is not None:
             existing["tssActual"] = params.tss
-        elif existing.get("tssPlanned") is not None:
+        elif existing.get("tssActual") is None and existing.get("tssPlanned") is not None:
             existing["tssActual"] = existing["tssPlanned"]
 
         if params.calories is not None:

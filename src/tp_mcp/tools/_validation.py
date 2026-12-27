@@ -165,8 +165,8 @@ class CompleteWorkoutInput(BaseModel):
     """Validates input for marking a workout completed.
 
     All fields are actual (recorded) values, not planned ones. Every metric
-    is optional: omitting them all means "completed exactly as planned", and
-    the tool copies the planned values across.
+    is optional: for an omitted duration, distance or TSS the tool keeps the
+    recorded value, or copies the planned one if nothing is recorded.
     """
 
     workout_id: int = Field(gt=0)
